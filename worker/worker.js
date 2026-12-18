@@ -27,6 +27,18 @@ export default {
       return Response.json(r);
     }
 
+    if (u.pathname === "/diag" && u.searchParams.get("key") === env.WEBHOOK_SECRET) {
+      const h = { authorization: `Bearer ${env.GH_TOKEN}`, accept: "application/vnd.github+json", "user-agent": "tg-downloader-bot" };
+      const a = await fetch(`https://api.github.com/repos/${env.GH_REPO}`, { headers: h });
+      const b = await fetch(`https://api.github.com/repos/${env.GH_REPO}/actions/workflows/${env.GH_WORKFLOW || "download.yml"}`, { headers: h });
+      const me = await tg(env, "getMe", {});
+      if (u.searchParams.get("dispatch")) {
+        const d = await fetch(`https://api.github.com/repos/${env.GH_REPO}/actions/workflows/${env.GH_WORKFLOW || "download.yml"}/dispatches`, { method: "POST", headers: { ...h, "content-type": "application/json" }, body: JSON.stringify({ ref: "main", inputs: { url: "https://www.w3schools.com/html/mov_bbb.mp4", chat_id: "0", msg_id: "0", exp: "0", sig: "x", callback: u.origin } }) });
+        return Response.json({ dispatch: d.status, body: await d.text() });
+      }
+      return Response.json({ repo: a.status, wf: b.status, wfBody: (await b.text()).slice(0, 300), bot: me.ok, botUser: me.result?.username, hasGh: !!env.GH_TOKEN, hasBot: !!env.BOT_TOKEN });
+    }
+
     if (u.pathname === "/webhook" && req.method === "POST") {
       if (req.headers.get("X-Telegram-Bot-Api-Secret-Token") !== env.WEBHOOK_SECRET) return new Response("forbidden", { status: 403 });
       const upd = await req.json();
