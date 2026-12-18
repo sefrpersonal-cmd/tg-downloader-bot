@@ -1,0 +1,31 @@
+name: download
+on:
+  workflow_dispatch:
+    inputs:
+      url: {required: true}
+      chat_id: {required: true}
+      msg_id: {required: true}
+      exp: {required: true}
+      sig: {required: true}
+      callback: {required: true}
+run-name: download job
+concurrency:
+  group: dl-${{ github.run_id }}
+jobs:
+  dl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q -U yt-dlp
+      - name: download and send
+        env:
+          URL: ${{ inputs.url }}
+          CHAT_ID: ${{ inputs.chat_id }}
+          MSG_ID: ${{ inputs.msg_id }}
+          EXP: ${{ inputs.exp }}
+          SIG: ${{ inputs.sig }}
+          CALLBACK: ${{ inputs.callback }}
+        run: python dl.py

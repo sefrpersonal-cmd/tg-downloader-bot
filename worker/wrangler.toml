@@ -1,0 +1,6 @@
+name = "tg-downloader-bot"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+[vars]
+GH_REPO = "sefrpersonal-cmd/tg-downloader-bot"
+GH_WORKFLOW = "download.yml"

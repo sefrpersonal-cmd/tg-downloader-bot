@@ -1,6 +1,8 @@
 # tg-downloader-bot
 
-ربات تلگرام دانلودر لینک (yt-dlp) برای اجرا روی Render (پلن رایگان، Docker، webhook).
+ربات تلگرام دانلودر لینک، کاملاً رایگان و بدون سرور:
 
-متغیرهای محیطی: `BOT_TOKEN` (توکن ربات)، `WEBHOOK_SECRET` (خودکار ساخته می‌شه).
-حداکثر حجم ارسال: ۵۰ مگابایت (محدودیت Bot API تلگرام).
+- **Cloudflare Worker** (`worker/`): همیشه روشن، webhook تلگرام رو می‌گیره و برای هر لینک یک job در GitHub Actions اجرا می‌کنه.
+- **GitHub Actions** (`.github/workflows/download.yml` + `dl.py`): با yt-dlp دانلود می‌کنه و فایل رو از طریق Worker به تلگرام می‌فرسته.
+
+حداکثر حجم: ۵۰ مگابایت (محدودیت Bot API تلگرام).
