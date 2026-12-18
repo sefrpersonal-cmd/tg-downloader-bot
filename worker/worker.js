@@ -46,7 +46,7 @@ export default {
       if (!m || !m.text) return new Response("ok");
       const chat = m.chat.id;
       if (m.text.startsWith("/start")) {
-        await tg(env, "sendMessage", { chat_id: chat, text: "سلام! 👋\n📥 هر لینکی (یوتیوب، اینستاگرام، تیک‌تاک، توییتر، ساندکلاد، فایل مستقیم و…) بفرست تا دانلودش کنم.\n⏱ هر دانلود حدود یک دقیقه طول می‌کشه.\n📦 حداکثر حجم: ۵۰ مگابایت." });
+        await tg(env, "sendMessage", { chat_id: chat, text: "سلام! 👋\n📥 هر لینکی (یوتیوب، اینستاگرام، تیک‌تاک، توییتر، ساندکلاد، فایل مستقیم و…) بفرست تا دانلودش کنم.\n⏱ هر دانلود حدود یک دقیقه طول می‌کشه.\n📦 فایل‌های بزرگ‌تر از ۵۰ مگابایت چندتکه فرستاده می‌شن (تا ۲ گیگ)." });
         return new Response("ok");
       }
       const link = (m.text.match(URL_RE) || [])[0];
@@ -79,10 +79,11 @@ export default {
       const chat = u.searchParams.get("chat_id");
       const t = new URL(TG(env, method));
       t.searchParams.set("chat_id", chat);
+      if (u.searchParams.get("caption")) t.searchParams.set("caption", u.searchParams.get("caption"));
       if (method === "sendVideo") t.searchParams.set("supports_streaming", "true");
       const r = await fetch(t, { method: "POST", headers: { "content-type": req.headers.get("content-type") }, body: req.body });
       const j = await r.json();
-      if (j.ok) await tg(env, "deleteMessage", { chat_id: chat, message_id: Number(u.searchParams.get("msg_id")) });
+      if (j.ok && u.searchParams.get("last") === "1") await tg(env, "deleteMessage", { chat_id: chat, message_id: Number(u.searchParams.get("msg_id")) });
       return Response.json(j, { status: j.ok ? 200 : 502 });
     }
 
