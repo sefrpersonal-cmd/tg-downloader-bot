@@ -24,7 +24,7 @@ jobs:
       - name: install (Tor starts in the background for YouTube and music links)
         env: {URL: "${{ inputs.url }}"}
         run: |
-          sudo apt-get install -y -qq --no-install-recommends ffmpeg tor >/dev/null &
+          sudo apt-get install -y -qq ffmpeg tor >/dev/null &
           pip install -q -U -r requirements.txt &
           wait
           if echo "$URL" | grep -qiE 'youtu|soundcloud|spotify|music\.apple|deezer|tidal|yandex'; then
@@ -39,4 +39,4 @@ jobs:
           EXP: ${{ inputs.exp }}
           SIG: ${{ inputs.sig }}
           CALLBACK: ${{ inputs.callback }}
-        run: python dl.py
+        run: python -u dl.py
