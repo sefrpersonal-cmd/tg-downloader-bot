@@ -28,6 +28,8 @@ def duration(f):
 status("⬇️ در حال دانلود…")
 os.makedirs("out", exist_ok=True)
 FMT = "bv*[height<=720][ext=mp4]+ba[ext=m4a]/b[height<=720]/bv*[height<=720]+ba/b/best"
+NOPOT = ["--extractor-args", "youtube:player_client=android_vr,tv,tv_simply,web_embedded"]
+nopot = NOPOT
 IS_YT = any(h in URL for h in ("youtube.com", "youtu.be", "youtube-nocookie.com"))
 COOKIES = None
 if IS_YT:
@@ -82,8 +84,7 @@ if not got() and IS_YT:
     status("⬇️ یوتیوب سرور رو محدود کرده؛ دارم از مسیر دیگه دانلود می‌کنم…")
     if warp():
         px = ["--proxy", "socks5://127.0.0.1:40000"]
-        nopot = ["--extractor-args", "youtube:player_client=android_vr,tv,tv_simply,web_embedded"]
-        for rnd in range(4):
+        for rnd in range(7):
             if rnd:  # new WARP identity = new exit IP
                 subprocess.run(["bash", "-c", "warp-cli --accept-tos disconnect; warp-cli --accept-tos registration delete; "
                                 "warp-cli --accept-tos registration new && warp-cli --accept-tos mode proxy && warp-cli --accept-tos connect; sleep 5"],
@@ -127,6 +128,24 @@ def cobalt():
         except Exception as e:
             print("cobalt", api, type(e).__name__, str(e)[:100])
     return False
+
+def tor():
+    r = subprocess.run(["bash", "-c", "sudo apt-get install -y -qq tor >/dev/null && "
+        "printf 'SocksPort 9050\nControlPort 9051\nCookieAuthentication 0\nExitNodes {us},{de},{nl},{fr},{gb},{ca},{se},{ch}\nStrictNodes 0\n' | sudo tee /etc/tor/torrc >/dev/null && "
+        "sudo systemctl restart tor && for i in $(seq 1 40); do curl -s -m 5 --socks5-hostname 127.0.0.1:9050 https://check.torproject.org/api/ip | grep -q true && exit 0; sleep 2; done; exit 1"],
+        capture_output=True, text=True)
+    print("tor:", r.returncode, r.stderr[-200:])
+    return r.returncode == 0
+
+if not got() and IS_YT and tor():
+    tp = ["--proxy", "socks5://127.0.0.1:9050"]
+    for rnd in range(6):
+        if rnd:
+            subprocess.run(["bash", "-c", "printf 'AUTHENTICATE \"\"\r\nSIGNAL NEWNYM\r\nQUIT\r\n' | nc -q 2 127.0.0.1 9051; sleep 6"], capture_output=True)
+        for a in (tp + nopot, tp):
+            err = ytdlp(a)
+            if got(): break
+        if got(): break
 
 if not got() and IS_YT and pot():
     for a in ([], ["--proxy", "socks5://127.0.0.1:40000"]):
