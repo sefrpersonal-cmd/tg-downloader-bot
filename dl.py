@@ -76,7 +76,7 @@ if not got() and IS_YT:
     status("⬇️ یوتیوب سرور رو محدود کرده؛ دارم از مسیر دیگه دانلود می‌کنم…")
     if warp():
         px = ["--proxy", "socks5://127.0.0.1:40000"]
-        for a in ([px], [px] + clients):
+        for a in (px, px + clients):
             err = ytdlp(a)
             if got(): break
 files = got()
