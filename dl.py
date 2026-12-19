@@ -1,6 +1,6 @@
 """Runs in GitHub Actions: download URL with yt-dlp, send through the Cloudflare Worker.
 Files over Telegram's 50 MB bot limit are split: video/audio into playable parts by time, others into byte parts."""
-import os, glob, json, math, subprocess, urllib.parse, urllib.request
+import os, re, glob, json, math, subprocess, urllib.parse, urllib.request
 URL, CB = os.environ["URL"], os.environ["CALLBACK"].rstrip("/")
 Q = urllib.parse.urlencode({k: os.environ[v] for k, v in [("chat_id", "CHAT_ID"), ("msg_id", "MSG_ID"), ("exp", "EXP"), ("sig", "SIG")]})
 PART = 47 * 1024 * 1024
@@ -50,7 +50,10 @@ def ytdlp(extra, url=None):
     cmd = ["yt-dlp", "--no-playlist", "--no-warnings", "--retries", "5", "--fragment-retries", "10",
            "-o", "out/%(title).60s.%(ext)s", "-f", FMT, "--merge-output-format", "mp4",
            "--max-filesize", "2000M"] + extra + [url or URL]
-    r = subprocess.run(cmd, capture_output=True, text=True)
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=900)
+    except subprocess.TimeoutExpired:
+        print("yt-dlp timeout", extra); return "timeout"
     print(" ".join(extra), "\n", r.stdout[-1500:], r.stderr[-1500:])
     return r.stderr
 
@@ -76,6 +79,8 @@ if IS_YT:
     clients = ["--extractor-args", "youtube:player_client=default,tv_simply,web_safari,mweb"]
     if COOKIES: attempts = [["--cookies", COOKIES]]
     attempts += [clients]
+STREAM_ONLY = re.search(r"(spotify\.com|music\.apple\.com|deezer\.|tidal\.com|music\.yandex)", URL)
+if STREAM_ONLY: attempts = []
 err = ""
 for a in attempts:
     err = ytdlp(a)
@@ -206,14 +211,14 @@ def pinterest():
 def music_title():
     """Title of a song page (SoundCloud/Spotify/Apple Music/Deezer...) to look it up on YouTube."""
     r = subprocess.run(["yt-dlp", "--no-warnings", "--skip-download", "--print", "%(artist,uploader)s - %(track,title)s", URL],
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, timeout=60) if "soundcloud" in URL else subprocess.CompletedProcess([], 0, "", "")
     t = r.stdout.strip().splitlines()[-1] if r.stdout.strip() else ""
     if not t or t.startswith("NA"):
         try:
             page = fetch(URL).read().decode("utf-8", "ignore")
             m = re.search(r'<meta[^>]+property="og:title"[^>]+content="([^"]+)"', page) or re.search(r"<title>([^<]+)</title>", page)
             d = re.search(r'<meta[^>]+property="og:description"[^>]+content="([^"]+)"', page)
-            t = (m.group(1) if m else "") + (" " + d.group(1).split("·")[0] if d and "spotify" in URL else "")
+            t = (m.group(1) if m else "") + ((" " + d.group(1).split("·")[0]) if d and "·" in d.group(1) else "")
         except Exception as e:
             print("title failed", e)
     import html as _h
