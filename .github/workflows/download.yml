@@ -18,10 +18,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: {python-version: "3.12"}
+        with: {python-version: "3.12", cache: pip}
       - uses: denoland/setup-deno@v2
         with: {deno-version: v2.x}
-      - run: sudo apt-get install -y -qq ffmpeg >/dev/null && pip install -q -U "yt-dlp[default]"
+      - name: install (Tor starts in the background for YouTube and music links)
+        env: {URL: "${{ inputs.url }}"}
+        run: |
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg tor >/dev/null &
+          pip install -q -U -r requirements.txt &
+          wait
+          if echo "$URL" | grep -qiE 'youtu|soundcloud|spotify|music\.apple|deezer|tidal|yandex'; then
+            printf 'SocksPort 9050\nControlPort 9051\nCookieAuthentication 0\nExitNodes {us},{de},{nl},{fr},{gb},{ca},{se},{ch}\nStrictNodes 0\n' | sudo tee /etc/tor/torrc >/dev/null
+            sudo systemctl restart tor
+          fi
       - name: download and send
         env:
           URL: ${{ inputs.url }}

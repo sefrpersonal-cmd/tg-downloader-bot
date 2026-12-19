@@ -47,7 +47,7 @@ def got():
 
 def ytdlp(extra, url=None):
     for f in glob.glob("out/*"): os.remove(f)
-    cmd = ["yt-dlp", "--no-playlist", "--no-warnings", "--retries", "5", "--fragment-retries", "10",
+    cmd = ["yt-dlp", "--no-playlist", "--no-warnings", "--retries", "5", "--fragment-retries", "10", "-N", "8", "--http-chunk-size", "10M",
            "-o", "out/%(title).60s.%(ext)s", "-f", FMT, "--merge-output-format", "mp4",
            "--max-filesize", "2000M"] + extra + [url or URL]
     try:
@@ -77,8 +77,7 @@ warp-cli --accept-tos status"""
 attempts = [[]]
 if IS_YT:
     clients = ["--extractor-args", "youtube:player_client=default,tv_simply,web_safari,mweb"]
-    if COOKIES: attempts = [["--cookies", COOKIES]]
-    attempts += [clients]
+    attempts = [["--cookies", COOKIES] + clients] if COOKIES else [clients]
 STREAM_ONLY = re.search(r"(spotify\.com|music\.apple\.com|deezer\.|tidal\.com|music\.yandex)", URL)
 if STREAM_ONLY: attempts = []
 err = ""
@@ -86,9 +85,10 @@ for a in attempts:
     err = ytdlp(a)
     if got(): break
 def tor():
-    r = subprocess.run(["bash", "-c", "sudo apt-get install -y -qq tor >/dev/null && "
-        "printf 'SocksPort 9050\nControlPort 9051\nCookieAuthentication 0\nExitNodes {us},{de},{nl},{fr},{gb},{ca},{se},{ch}\nStrictNodes 0\n' | sudo tee /etc/tor/torrc >/dev/null && "
-        "sudo systemctl restart tor && for i in $(seq 1 40); do curl -s -m 5 --socks5-hostname 127.0.0.1:9050 https://check.torproject.org/api/ip | grep -q true && exit 0; sleep 2; done; exit 1"],
+    # Tor was installed and started by the workflow while dependencies installed; start it here only if not
+    r = subprocess.run(["bash", "-c", "(grep -q 'ControlPort 9051' /etc/tor/torrc 2>/dev/null || { which tor >/dev/null || sudo apt-get install -y -qq tor >/dev/null; "
+        "printf 'SocksPort 9050\nControlPort 9051\nCookieAuthentication 0\nExitNodes {us},{de},{nl},{fr},{gb},{ca},{se},{ch}\nStrictNodes 0\n' | sudo tee /etc/tor/torrc >/dev/null; "
+        "sudo systemctl restart tor; }) && for i in $(seq 1 40); do curl -s -m 5 --socks5-hostname 127.0.0.1:9050 https://check.torproject.org/api/ip | grep -q true && exit 0; sleep 2; done; exit 1"],
         capture_output=True, text=True)
     print("tor:", r.returncode, r.stderr[-200:])
     return r.returncode == 0
@@ -265,7 +265,7 @@ if not got() and re.search(r"(x|twitter)\.com/", URL):
     GALLERY = len(got()) > 1 or any(f.endswith(".jpg") for f in got())
 if not got():
     # Photos / carousels / pins / tweets without video: gallery-dl
-    subprocess.run(["pip", "install", "-q", "-U", "gallery-dl"], capture_output=True)
+    subprocess.run(["bash", "-c", "which gallery-dl || pip install -q -U gallery-dl"], capture_output=True)
     gcmd = ["gallery-dl", "-D", "out", "--range", "1-20", URL]
     if COOKIES: gcmd[1:1] = ["--cookies", COOKIES]
     r = subprocess.run(gcmd, capture_output=True, text=True)
