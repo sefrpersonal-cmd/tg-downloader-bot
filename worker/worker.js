@@ -81,7 +81,7 @@ export default {
     // Called by GitHub Actions: stream the multipart file body straight to Telegram
     if (u.pathname === "/upload" && req.method === "POST") {
       if (!(await verify(env, u.searchParams))) return new Response("forbidden", { status: 403 });
-      const method = ["sendVideo", "sendAudio", "sendDocument"].includes(u.searchParams.get("method")) ? u.searchParams.get("method") : "sendDocument";
+      const method = ["sendVideo", "sendAudio", "sendDocument", "sendPhoto"].includes(u.searchParams.get("method")) ? u.searchParams.get("method") : "sendDocument";
       const chat = u.searchParams.get("chat_id");
       const t = new URL(TG(env, method));
       t.searchParams.set("chat_id", chat);

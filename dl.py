@@ -127,6 +127,30 @@ if not got() and IS_YT and pot():
 if not got() and IS_YT:
     cobalt()
 
+GALLERY = False
+if not got():
+    # Photos / carousels / pins / tweets without video: gallery-dl
+    subprocess.run(["pip", "install", "-q", "-U", "gallery-dl"], capture_output=True)
+    gcmd = ["gallery-dl", "-D", "out", "--range", "1-20", URL]
+    if COOKIES: gcmd[1:1] = ["--cookies", COOKIES]
+    r = subprocess.run(gcmd, capture_output=True, text=True)
+    print("gallery-dl:", r.stdout[-800:], r.stderr[-800:])
+    GALLERY = bool(got())
+    if not GALLERY: err += r.stderr
+
+if GALLERY:
+    items = sorted(got())
+    status(f"📤 در حال ارسال {len(items)} فایل…")
+    ok = 0
+    for i, p in enumerate(items, 1):
+        ext = p.lower().rsplit(".", 1)[-1]
+        if os.path.getsize(p) > 49 * 1024 * 1024: continue
+        m, fl = (("sendPhoto", "photo") if ext in ("jpg", "jpeg", "png", "webp") and os.path.getsize(p) < 9 * 1024 * 1024
+                 else ("sendVideo", "video") if ext in VID else ("sendAudio", "audio") if ext in AUD else ("sendDocument", "document"))
+        ok += send(p, m, fl, last=(i == len(items)))
+    if not ok: status("❌ ارسال به تلگرام نشد.")
+    raise SystemExit(0)
+
 files = got()
 if not files:
     e = err.lower()
