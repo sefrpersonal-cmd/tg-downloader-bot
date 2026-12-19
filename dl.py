@@ -77,7 +77,8 @@ warp-cli --accept-tos status"""
 attempts = [[]]
 if IS_YT:
     clients = ["--extractor-args", "youtube:player_client=default,tv_simply,web_safari,mweb"]
-    attempts = [["--cookies", COOKIES] + clients] if COOKIES else [clients]
+    # GitHub's IPs are almost always bot-blocked by YouTube: skip the direct try (saves ~40 s) unless cookies exist
+    attempts = [["--cookies", COOKIES] + clients] if COOKIES else []
 STREAM_ONLY = re.search(r"(spotify\.com|music\.apple\.com|deezer\.|tidal\.com|music\.yandex)", URL)
 if STREAM_ONLY: attempts = []
 err = ""
@@ -230,9 +231,9 @@ def from_youtube_search(q):
     """Download the same song from YouTube search (through Tor/WARP when YouTube blocks the runner)."""
     global err
     status(f"🔎 این آهنگ مستقیم قابل دانلود نیست؛ از یوتیوب پیداش می‌کنم: {q[:60]}")
-    aud = ["-x", "--audio-format", "mp3", "--audio-quality", "0", "-f", "ba/b"]
+    aud = ["-x", "--audio-format", "mp3", "--audio-quality", "0", "-f", "ba[ext=m4a]/ba/b"]
     su = f"ytsearch1:{q}"
-    for a in ([], ["--proxy", "socks5://127.0.0.1:9050"] + nopot, ["--proxy", "socks5://127.0.0.1:40000"] + nopot):
+    for a in (["--proxy", "socks5://127.0.0.1:9050"] + nopot, ["--proxy", "socks5://127.0.0.1:9050"], [], ["--proxy", "socks5://127.0.0.1:40000"] + nopot):
         if "9050" in " ".join(a) and not tor_ok(): continue
         if "40000" in " ".join(a) and not warp_ok(): continue
         err = ytdlp(a + aud, su)

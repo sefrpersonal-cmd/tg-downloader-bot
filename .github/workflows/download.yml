@@ -24,7 +24,8 @@ jobs:
       - name: install (Tor starts in the background for YouTube and music links)
         env: {URL: "${{ inputs.url }}"}
         run: |
-          sudo apt-get install -y -qq ffmpeg tor >/dev/null &
+          PKGS=ffmpeg; echo "$URL" | grep -qiE 'youtu|soundcloud|spotify|music\.apple|deezer|tidal|yandex' && PKGS="ffmpeg tor"
+          sudo apt-get install -y -qq $PKGS >/dev/null &
           pip install -q -U -r requirements.txt &
           wait
           if echo "$URL" | grep -qiE 'youtu|soundcloud|spotify|music\.apple|deezer|tidal|yandex'; then
