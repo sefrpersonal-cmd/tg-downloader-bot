@@ -85,6 +85,48 @@ if not got() and IS_YT:
         for a in (px, px + clients):
             err = ytdlp(a)
             if got(): break
+def pot():
+    """PO-token provider (bgutil) so YouTube treats the request as a real client."""
+    r = subprocess.run(["bash", "-c", "docker run -d --name pot -p 4416:4416 brainicism/bgutil-ytdlp-pot-provider >/dev/null && "
+                        "pip install -q -U bgutil-ytdlp-pot-provider && sleep 4 && curl -s -m 5 http://127.0.0.1:4416/ping"],
+                       capture_output=True, text=True)
+    print("pot:", r.stdout[-300:], r.stderr[-300:])
+    return r.returncode == 0
+
+def cobalt():
+    """Last resort: public cobalt instances download from their own (non-blocked) IPs."""
+    ua = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) tg-downloader-bot"}
+    try:
+        lst = json.loads(urllib.request.urlopen(urllib.request.Request("https://instances.cobalt.best/api/instances.json", headers=ua), timeout=20).read())
+    except Exception as e:
+        print("cobalt list failed", e); lst = []
+    apis = [f"{i.get('protocol','https')}://{i['api']}" for i in sorted(lst, key=lambda i: -(i.get('score') or 0))
+            if i.get("online") and i.get("api") and (i.get("services") or {}).get("youtube") is True]
+    print("cobalt candidates:", len(apis))
+    for api in apis[:15]:
+        try:
+            req = urllib.request.Request(api.rstrip("/") + "/", method="POST",
+                  data=json.dumps({"url": URL, "videoQuality": "720", "filenameStyle": "basic"}).encode(),
+                  headers={**ua, "Accept": "application/json", "Content-Type": "application/json"})
+            j = json.loads(urllib.request.urlopen(req, timeout=30).read())
+            if j.get("status") in ("tunnel", "redirect") and j.get("url"):
+                name = (j.get("filename") or "video.mp4").replace("/", "_")[-80:]
+                r = subprocess.run(["curl", "-sSL", "-A", ua["User-Agent"], "--max-time", "1500", "-o", f"out/{name}", j["url"]])
+                if r.returncode == 0 and os.path.exists(f"out/{name}") and os.path.getsize(f"out/{name}") > 10000:
+                    print("cobalt ok via", api); return True
+                for f in glob.glob("out/*"): os.remove(f)
+            print("cobalt", api, j.get("status"), str(j.get("error"))[:100])
+        except Exception as e:
+            print("cobalt", api, type(e).__name__, str(e)[:100])
+    return False
+
+if not got() and IS_YT and pot():
+    for a in ([], ["--proxy", "socks5://127.0.0.1:40000"]):
+        err = ytdlp(a)
+        if got(): break
+if not got() and IS_YT:
+    cobalt()
+
 files = got()
 if not files:
     e = err.lower()
