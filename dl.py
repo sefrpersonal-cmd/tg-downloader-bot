@@ -82,8 +82,15 @@ if not got() and IS_YT:
     status("⬇️ یوتیوب سرور رو محدود کرده؛ دارم از مسیر دیگه دانلود می‌کنم…")
     if warp():
         px = ["--proxy", "socks5://127.0.0.1:40000"]
-        for a in (px, px + clients):
-            err = ytdlp(a)
+        nopot = ["--extractor-args", "youtube:player_client=android_vr,tv,tv_simply,web_embedded"]
+        for rnd in range(4):
+            if rnd:  # new WARP identity = new exit IP
+                subprocess.run(["bash", "-c", "warp-cli --accept-tos disconnect; warp-cli --accept-tos registration delete; "
+                                "warp-cli --accept-tos registration new && warp-cli --accept-tos mode proxy && warp-cli --accept-tos connect; sleep 5"],
+                               capture_output=True)
+            for a in (px + nopot, px):
+                err = ytdlp(a)
+                if got(): break
             if got(): break
 def pot():
     """PO-token provider (bgutil) so YouTube treats the request as a real client."""
@@ -97,7 +104,8 @@ def cobalt():
     """Last resort: public cobalt instances download from their own (non-blocked) IPs."""
     ua = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) tg-downloader-bot"}
     try:
-        lst = json.loads(urllib.request.urlopen(urllib.request.Request("https://instances.cobalt.best/api/instances.json", headers=ua), timeout=20).read())
+        import ssl
+        lst = json.loads(urllib.request.urlopen(urllib.request.Request("https://instances.cobalt.best/api/instances.json", headers=ua), timeout=20, context=ssl._create_unverified_context()).read())
     except Exception as e:
         print("cobalt list failed", e); lst = []
     apis = [f"{i.get('protocol','https')}://{i['api']}" for i in sorted(lst, key=lambda i: -(i.get('score') or 0))
@@ -171,7 +179,9 @@ if GALLERY:
 files = got()
 if not files:
     e = err.lower()
-    if "not a bot" in e or "sign in" in e:
+    if "drm" in e:
+        why = "این آهنگ قفل DRM داره (محتوای پولی Go+) و هیچ دانلودری نمی‌تونه دانلودش کنه."
+    elif "not a bot" in e or "sign in" in e:
         why = "یوتیوب این دانلود رو مسدود کرد (تشخیص ربات). چند دقیقه بعد دوباره بفرست."
     elif "private" in e or "login" in e or "log in" in e:
         why = "این لینک خصوصیه یا ورود لازم داره."
