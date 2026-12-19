@@ -127,7 +127,24 @@ if not got() and IS_YT and pot():
 if not got() and IS_YT:
     cobalt()
 
+import re
+def fx():
+    """X/Twitter fallback through the public fxtwitter API (photos and videos)."""
+    m = re.search(r"(?:x|twitter|fxtwitter|vxtwitter)\.com/[^/]+/status/(\d+)", URL)
+    if not m: return
+    try:
+        d = json.loads(urllib.request.urlopen(urllib.request.Request(f"https://api.fxtwitter.com/status/{m.group(1)}",
+                       headers={"User-Agent": "Mozilla/5.0 tg-downloader-bot"}), timeout=20).read())
+        for i, it in enumerate(((d.get("tweet") or {}).get("media") or {}).get("all") or [], 1):
+            u = it.get("url"); ext = "mp4" if it.get("type") in ("video", "gif") else "jpg"
+            if u: subprocess.run(["curl", "-sSL", "-o", f"out/x_{i:02d}.{ext}", u])
+    except Exception as e:
+        print("fx failed", e)
+
 GALLERY = False
+if not got() and re.search(r"(x|twitter)\.com/", URL):
+    fx()
+    GALLERY = len(got()) > 1 or any(f.endswith(".jpg") for f in got())
 if not got():
     # Photos / carousels / pins / tweets without video: gallery-dl
     subprocess.run(["pip", "install", "-q", "-U", "gallery-dl"], capture_output=True)
