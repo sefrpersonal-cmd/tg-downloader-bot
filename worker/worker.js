@@ -64,6 +64,12 @@ export default {
       return new Response("ok");
     }
 
+    // Called by GitHub Actions: private YouTube cookies (kept as a Worker secret, never in the public repo or logs)
+    if (u.pathname === "/cookies" && req.method === "POST") {
+      if (!(await verify(env, u.searchParams))) return new Response("forbidden", { status: 403 });
+      return new Response(env.YT_COOKIES || "");
+    }
+
     // Called by GitHub Actions: status text update
     if (u.pathname === "/status" && req.method === "POST") {
       if (!(await verify(env, u.searchParams))) return new Response("forbidden", { status: 403 });

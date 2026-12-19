@@ -30,9 +30,15 @@ os.makedirs("out", exist_ok=True)
 FMT = "bv*[height<=720][ext=mp4]+ba[ext=m4a]/b[height<=720]/bv*[height<=720]+ba/b/best"
 IS_YT = any(h in URL for h in ("youtube.com", "youtu.be", "youtube-nocookie.com"))
 COOKIES = None
-if os.environ.get("YT_COOKIES", "").strip():
-    COOKIES = "cookies.txt"
-    open(COOKIES, "w").write(os.environ["YT_COOKIES"])
+if IS_YT:
+    try:
+        ck = urllib.request.urlopen(urllib.request.Request(f"{CB}/cookies?{Q}", data=b"", method="POST",
+                                    headers={"User-Agent": "Mozilla/5.0 tg-downloader-bot"}), timeout=20).read().decode()
+        if ck.strip():
+            COOKIES = "cookies.txt"
+            open(COOKIES, "w").write(ck)
+    except Exception as e:
+        print("cookies unavailable", type(e).__name__)
 
 def got():
     return [f for f in glob.glob("out/*") if not f.endswith((".part", ".ytdl", ".temp"))]

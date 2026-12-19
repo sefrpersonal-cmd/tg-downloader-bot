@@ -30,5 +30,4 @@ jobs:
           EXP: ${{ inputs.exp }}
           SIG: ${{ inputs.sig }}
           CALLBACK: ${{ inputs.callback }}
-          YT_COOKIES: ${{ secrets.YT_COOKIES }}
         run: python dl.py
