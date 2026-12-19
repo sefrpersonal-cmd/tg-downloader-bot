@@ -45,11 +45,11 @@ if IS_YT:
 def got():
     return [f for f in glob.glob("out/*") if not f.endswith((".part", ".ytdl", ".temp"))]
 
-def ytdlp(extra):
+def ytdlp(extra, url=None):
     for f in glob.glob("out/*"): os.remove(f)
     cmd = ["yt-dlp", "--no-playlist", "--no-warnings", "--retries", "5", "--fragment-retries", "10",
            "-o", "out/%(title).60s.%(ext)s", "-f", FMT, "--merge-output-format", "mp4",
-           "--max-filesize", "2000M"] + extra + [URL]
+           "--max-filesize", "2000M"] + extra + [url or URL]
     r = subprocess.run(cmd, capture_output=True, text=True)
     print(" ".join(extra), "\n", r.stdout[-1500:], r.stderr[-1500:])
     return r.stderr
@@ -88,9 +88,19 @@ def tor():
     print("tor:", r.returncode, r.stderr[-200:])
     return r.returncode == 0
 
+_tor = _warp = None
+def tor_ok():
+    global _tor
+    if _tor is None: _tor = tor()
+    return _tor
+def warp_ok():
+    global _warp
+    if _warp is None: _warp = warp()
+    return _warp
+
 if not got() and IS_YT:
     status("⬇️ یوتیوب سرور رو محدود کرده؛ دارم از مسیر دیگه دانلود می‌کنم…")
-if not got() and IS_YT and tor():
+if not got() and IS_YT and tor_ok():
     tp = ["--proxy", "socks5://127.0.0.1:9050"]
     for rnd in range(6):
         if rnd:
@@ -101,7 +111,7 @@ if not got() and IS_YT and tor():
         if got(): break
 
 if not got() and IS_YT:
-    if warp():
+    if warp_ok():
         px = ["--proxy", "socks5://127.0.0.1:40000"]
         for rnd in range(3):
             if rnd:  # new WARP identity = new exit IP
@@ -168,6 +178,81 @@ def fx():
             if u: subprocess.run(["curl", "-sSL", "-o", f"out/x_{i:02d}.{ext}", u])
     except Exception as e:
         print("fx failed", e)
+
+UA = {"User-Agent": "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/124 Mobile Safari/537.36"}
+
+def fetch(u, timeout=25):
+    return urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=timeout)
+
+def pinterest():
+    """Pinterest fallback: read the pin page for the 720p MP4 or the original image."""
+    try:
+        r = fetch(URL); page = r.read().decode("utf-8", "ignore"); final = r.geturl()
+        vids = re.findall(r'https://v\d*\.pinimg\.com/videos/[^"\\]+?\.mp4', page)
+        hls = re.findall(r'https://v\d*\.pinimg\.com/videos/[^"\\]+?\.m3u8', page)
+        imgs = re.findall(r'https://i\.pinimg\.com/originals/[^"\\]+?\.(?:jpg|jpeg|png|gif|webp)', page)
+        print("pinterest:", final, len(vids), len(hls), len(imgs))
+        if vids:
+            v = sorted(set(vids), key=lambda u: ("720p" not in u, u))[0]
+            subprocess.run(["curl", "-sSL", "-A", UA["User-Agent"], "-o", "out/pin.mp4", v])
+        elif hls:
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", hls[0], "-c", "copy", "out/pin.mp4"])
+        elif imgs:
+            u = imgs[0]
+            subprocess.run(["curl", "-sSL", "-A", UA["User-Agent"], "-o", "out/pin." + u.rsplit(".", 1)[-1], u])
+    except Exception as e:
+        print("pinterest failed", e)
+
+def music_title():
+    """Title of a song page (SoundCloud/Spotify/Apple Music/Deezer...) to look it up on YouTube."""
+    r = subprocess.run(["yt-dlp", "--no-warnings", "--skip-download", "--print", "%(artist,uploader)s - %(track,title)s", URL],
+                       capture_output=True, text=True)
+    t = r.stdout.strip().splitlines()[-1] if r.stdout.strip() else ""
+    if not t or t.startswith("NA"):
+        try:
+            page = fetch(URL).read().decode("utf-8", "ignore")
+            m = re.search(r'<meta[^>]+property="og:title"[^>]+content="([^"]+)"', page) or re.search(r"<title>([^<]+)</title>", page)
+            d = re.search(r'<meta[^>]+property="og:description"[^>]+content="([^"]+)"', page)
+            t = (m.group(1) if m else "") + (" " + d.group(1).split("·")[0] if d and "spotify" in URL else "")
+        except Exception as e:
+            print("title failed", e)
+    import html as _h
+    return _h.unescape(t).replace("| Listen online for free on SoundCloud", "").strip()
+
+MUSIC = re.search(r"(soundcloud\.com|spotify\.com|music\.apple\.com|deezer\.com|deezer\.page\.link|tidal\.com|music\.yandex|music\.youtube\.com|on\.soundcloud\.com)", URL)
+
+def from_youtube_search(q):
+    """Download the same song from YouTube search (through Tor/WARP when YouTube blocks the runner)."""
+    global err
+    status(f"🔎 این آهنگ مستقیم قابل دانلود نیست؛ از یوتیوب پیداش می‌کنم: {q[:60]}")
+    aud = ["-x", "--audio-format", "mp3", "--audio-quality", "0", "-f", "ba/b"]
+    su = f"ytsearch1:{q}"
+    for a in ([], ["--proxy", "socks5://127.0.0.1:9050"] + nopot, ["--proxy", "socks5://127.0.0.1:40000"] + nopot):
+        if "9050" in " ".join(a) and not tor_ok(): continue
+        if "40000" in " ".join(a) and not warp_ok(): continue
+        err = ytdlp(a + aud, su)
+        if got(): return
+
+
+if not got() and re.search(r"(pinterest\.|pin\.it/)", URL):
+    pinterest()
+if not got() and MUSIC:
+    q = music_title()
+    print("music title:", q)
+    if q: from_youtube_search(q)
+
+# Direct file links (anything that is not a web page)
+if not got():
+    try:
+        h = fetch(URL, 20)
+        ct = h.headers.get("Content-Type", "")
+        if "text/html" not in ct:
+            name = (re.search(r'filename="?([^";]+)', h.headers.get("Content-Disposition", "")) or [None, ""])[1] \
+                   or urllib.parse.unquote(urllib.parse.urlparse(h.geturl()).path.rsplit("/", 1)[-1]) or "file.bin"
+            h.close()
+            subprocess.run(["curl", "-sSL", "-A", UA["User-Agent"], "--max-filesize", str(2000 * 1024 * 1024), "-o", f"out/{name[-80:]}", URL])
+    except Exception as e:
+        print("direct failed", e)
 
 GALLERY = False
 if not got() and re.search(r"(x|twitter)\.com/", URL):
